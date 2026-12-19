@@ -211,6 +211,72 @@ return [
 ];
 ```
 
+## Allowing more elements and attributes
+
+The most common question is how to let an element or attribute through. Which way works depends on whether HTMLPurifier already knows it.
+
+### Elements and attributes HTMLPurifier knows
+
+Add them to `HTML.Allowed` in your profile, as `element[attribute|attribute]`. Use `*[attribute]` to allow an attribute on every element:
+
+```php
+'default' => [
+    'HTML.Allowed' => 'p,b,a[href|title|class],table[align],tr,td,*[class]',
+],
+```
+
+Some need a setting of their own as well, for example `id` (`'Attr.EnableID' => true`) and `target` (`'Attr.AllowedFrameTargets' => ['_blank']`). The [configuration reference](http://htmlpurifier.org/live/configdoc/plain.html) lists them all.
+
+### Elements and attributes HTMLPurifier doesn't know
+
+HTMLPurifier only knows HTML 4. For anything else, such as `data-*` attributes or HTML5 elements like `figure`, you get an error like this:
+
+```
+Attribute 'data-src' in element 'img' not supported (for information on implementing this, see the support forums)
+```
+
+Define them under `custom_definition`, **and** add them to `HTML.Allowed`:
+
+```php
+'settings' => [
+    'default' => [
+        'HTML.Allowed' => 'img[src|alt|data-src],figure,figcaption',
+    ],
+    'custom_definition' => [
+        'id'  => 'my-app',
+        'rev' => 1,
+        'debug' => false,
+        'attributes' => [
+            // [element, attribute, type, required (optional)]
+            ['img', 'data-src', 'URI'],
+        ],
+        'elements' => [
+            // [element, content set, allowed children, attribute collection]
+            ['figure', 'Block', 'Optional: (figcaption, Flow) | (Flow, figcaption) | Flow', 'Common'],
+            ['figcaption', 'Inline', 'Flow', 'Common'],
+        ],
+    ],
+],
+```
+
+The type decides which values pass. Pick the strictest one that fits: `URI` drops `javascript:` links, `Enum#a,b` only allows the values listed, `Bool` takes no value, `Number` only numbers and `Length` pixels or percentages. `Text` lets any text through. Add `true` as a fourth value to make the attribute required. HTMLPurifier's [customize guide](http://htmlpurifier.org/docs/enduser-customize.html) explains the content sets and types.
+
+**Raise `rev` every time you change `custom_definition`.** With `'debug' => false`, the definition is cached in `cachePath`. Until `rev` changes, HTMLPurifier keeps using the cached version, so a change looks like it's ignored. That also holds for a type you made stricter. With `'debug' => true` nothing is cached, which is useful while you try things out. Deleting the cache folder also works.
+
+### iframes (YouTube, Vimeo)
+
+iframes are off by default. Allow the element, turn on safe iframes and say which addresses are allowed:
+
+```php
+'default' => [
+    'HTML.Allowed' => 'p,iframe[src|width|height|allowfullscreen]',
+    'HTML.SafeIframe' => true,
+    'URI.SafeIframeRegexp' => '%^(https?:)?//(www\.youtube(?:-nocookie)?\.com/embed/|player\.vimeo\.com/video/)%',
+],
+```
+
+An iframe whose `src` doesn't match the regexp keeps no `src`. `allowfullscreen` is defined in the `custom_definition` of the published config. Keep the regexp as narrow as you can: every site that matches can show its page inside yours.
+
 ## Change log
 
 Please see the [Github Releases Tab](https://github.com/mewebstudio/Purifier/releases) for more information on what has changed recently.
