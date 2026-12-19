@@ -15,9 +15,9 @@ class PurifierTest extends AbstractTestCase
         parent::setUp();
 
         // Clean Purifier Definitions cache
-        array_map('unlink', glob($this->getBasePath() . '/storage/app/purifier/HTML/*'));
-        array_map('unlink', glob($this->getBasePath() . '/storage/app/purifier/CSS/*'));
-        array_map('unlink', glob($this->getBasePath() . '/storage/app/purifier/URI/*'));
+        array_map('unlink', glob(storage_path('app/purifier/HTML/*')));
+        array_map('unlink', glob(storage_path('app/purifier/CSS/*')));
+        array_map('unlink', glob(storage_path('app/purifier/URI/*')));
     }
 
     public function testConstruct()

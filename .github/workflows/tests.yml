@@ -1,0 +1,53 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - laravel: 10
+            testbench: 8
+            php: '8.1'
+            allow-advisories: true
+          - laravel: 11
+            testbench: 9
+            php: '8.2'
+            allow-advisories: true
+          - laravel: 12
+            testbench: 10
+            php: '8.3'
+          - laravel: 13
+            testbench: 11
+            php: '8.3'
+          - laravel: 13
+            testbench: 11
+            php: '8.4'
+
+    name: PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      # Every release of Laravel 10 and 11 has security advisories, so Composer refuses to install them.
+      # Allowed in CI only, to keep testing the versions the package still supports
+      - name: Allow packages with security advisories
+        if: matrix.allow-advisories
+        run: composer config policy.advisories.block false
+
+      - name: Install dependencies
+        run: composer require --dev "orchestra/testbench:^${{ matrix.testbench }}.0" --no-interaction --no-progress --with-all-dependencies
+
+      - name: Run tests
+        run: vendor/bin/phpunit
