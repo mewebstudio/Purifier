@@ -111,6 +111,19 @@ class PurifierTest extends AbstractTestCase
         $this->assertSame('<p><a href="https://example.com">https://example.com</a></p>', $pureHtml);
     }
 
+    public function testPostCreateHookIsAppliedToEveryItemOfAnArray()
+    {
+        $purifier = $this->app->make('purifier');
+
+        $calls = 0;
+        $pureHtml = $purifier->clean(['<b>one', '<b>two'], ['HTML.Allowed' => 'b'], function (HTMLPurifier_Config $config) use (&$calls) {
+            $calls++;
+        });
+
+        $this->assertSame(2, $calls);
+        $this->assertSame(['<b>one</b>', '<b>two</b>'], $pureHtml);
+    }
+
     public function testCleaningNullPassThru() {
         $testConfig = require __DIR__.'/../config/purifier.php';
         $configRepo = new Repository(['purifier'=>$testConfig]);

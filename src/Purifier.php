@@ -266,8 +266,8 @@ class Purifier
     public function clean($dirty, $config = null, ?\Closure $postCreateConfigHook = null)
     {
         if (is_array($dirty)) {
-            return array_map(function ($item) use ($config) {
-                return $this->clean($item, $config);
+            return array_map(function ($item) use ($config, $postCreateConfigHook) {
+                return $this->clean($item, $config, $postCreateConfigHook);
             }, $dirty);
         }
 
