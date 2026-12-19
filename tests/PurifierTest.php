@@ -243,4 +243,52 @@ class PurifierTest extends AbstractTestCase
         $pureHtml = $purifier->clean('<u>custom element</u>', ['HTML.Allowed' => 'u']);
         $this->assertSame('<u>custom element</u>', $pureHtml);
     }
+
+    public function testCustomGlobalAttributes()
+    {
+        $this->app['config']->set('purifier.settings.custom_definition', [
+            'id' => 'global-attributes-test',
+            'rev' => 1,
+            'debug' => true,
+            'attributes' => [
+                // A class name of an attribute definition, on every element
+                ['*', 'data-note', \HTMLPurifier_AttrDef_Text::class],
+                // An attribute definition object, on every element
+                ['*', 'data-size', new \HTMLPurifier_AttrDef_Integer(false, false, true)],
+            ],
+        ]);
+        $this->app->forgetInstance('purifier');
+        $purifier = $this->app->make('purifier');
+
+        $config = ['HTML.Allowed' => 'p,span,*[data-note|data-size]', 'AutoFormat.AutoParagraph' => false];
+
+        $pureHtml = $purifier->clean('<p data-note="first">a</p><span data-note="second" data-size="12">b</span>', $config);
+        $this->assertSame('<p data-note="first">a</p><span data-note="second" data-size="12">b</span>', $pureHtml);
+
+        // The definition validates the value: a negative or non-numeric size is dropped
+        $pureHtml = $purifier->clean('<span data-size="-1">a</span><span data-size="big">b</span>', $config);
+        $this->assertSame('<span>a</span><span>b</span>', $pureHtml);
+    }
+
+    public function testCustomAttributeWithClassName()
+    {
+        $this->app['config']->set('purifier.settings.custom_definition', [
+            'id' => 'class-name-attribute-test',
+            'rev' => 1,
+            'debug' => true,
+            'attributes' => [
+                ['span', 'data-src', \HTMLPurifier_AttrDef_URI::class],
+            ],
+        ]);
+        $this->app->forgetInstance('purifier');
+        $purifier = $this->app->make('purifier');
+
+        $config = ['HTML.Allowed' => 'span[data-src]', 'AutoFormat.AutoParagraph' => false];
+
+        $pureHtml = $purifier->clean('<span data-src="https://example.com/a.png">a</span>', $config);
+        $this->assertSame('<span data-src="https://example.com/a.png">a</span>', $pureHtml);
+
+        $pureHtml = $purifier->clean('<span data-src="javascript:alert(1)">a</span>', $config);
+        $this->assertSame('<span>a</span>', $pureHtml);
+    }
 }
