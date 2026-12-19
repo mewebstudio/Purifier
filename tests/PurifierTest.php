@@ -111,6 +111,19 @@ class PurifierTest extends AbstractTestCase
         $this->assertSame('<p><a href="https://example.com">https://example.com</a></p>', $pureHtml);
     }
 
+    public function testPostCreateHookIsAppliedToEveryItemOfAnArray()
+    {
+        $purifier = $this->app->make('purifier');
+
+        $calls = 0;
+        $pureHtml = $purifier->clean(['<b>one', '<b>two'], ['HTML.Allowed' => 'b'], function (HTMLPurifier_Config $config) use (&$calls) {
+            $calls++;
+        });
+
+        $this->assertSame(2, $calls);
+        $this->assertSame(['<b>one</b>', '<b>two</b>'], $pureHtml);
+    }
+
     public function testCleaningNullPassThru() {
         $testConfig = require __DIR__.'/../config/purifier.php';
         $configRepo = new Repository(['purifier'=>$testConfig]);
@@ -216,5 +229,66 @@ class PurifierTest extends AbstractTestCase
         $pureHtml = $purifier->clean($html, ['HTML.Allowed' => 'a[href|target]']);
 
         $this->assertSame('<a href="#">test link</a>', $pureHtml);
+    }
+
+    public function testCustomAttributesAndElementsWithoutCustomDefinition()
+    {
+        $this->app['config']->set('purifier.settings.custom_definition', null);
+        $this->app->forgetInstance('purifier');
+        $purifier = $this->app->make('purifier');
+
+        $pureHtml = $purifier->clean('<a href="#" target="_blank">test link</a>', ['HTML.Allowed' => 'a[href|target]']);
+        $this->assertSame('<a href="#" target="_blank" rel="noreferrer noopener">test link</a>', $pureHtml);
+
+        $pureHtml = $purifier->clean('<u>custom element</u>', ['HTML.Allowed' => 'u']);
+        $this->assertSame('<u>custom element</u>', $pureHtml);
+    }
+
+    public function testCustomGlobalAttributes()
+    {
+        $this->app['config']->set('purifier.settings.custom_definition', [
+            'id' => 'global-attributes-test',
+            'rev' => 1,
+            'debug' => true,
+            'attributes' => [
+                // A class name of an attribute definition, on every element
+                ['*', 'data-note', \HTMLPurifier_AttrDef_Text::class],
+                // An attribute definition object, on every element
+                ['*', 'data-size', new \HTMLPurifier_AttrDef_Integer(false, false, true)],
+            ],
+        ]);
+        $this->app->forgetInstance('purifier');
+        $purifier = $this->app->make('purifier');
+
+        $config = ['HTML.Allowed' => 'p,span,*[data-note|data-size]', 'AutoFormat.AutoParagraph' => false];
+
+        $pureHtml = $purifier->clean('<p data-note="first">a</p><span data-note="second" data-size="12">b</span>', $config);
+        $this->assertSame('<p data-note="first">a</p><span data-note="second" data-size="12">b</span>', $pureHtml);
+
+        // The definition validates the value: a negative or non-numeric size is dropped
+        $pureHtml = $purifier->clean('<span data-size="-1">a</span><span data-size="big">b</span>', $config);
+        $this->assertSame('<span>a</span><span>b</span>', $pureHtml);
+    }
+
+    public function testCustomAttributeWithClassName()
+    {
+        $this->app['config']->set('purifier.settings.custom_definition', [
+            'id' => 'class-name-attribute-test',
+            'rev' => 1,
+            'debug' => true,
+            'attributes' => [
+                ['span', 'data-src', \HTMLPurifier_AttrDef_URI::class],
+            ],
+        ]);
+        $this->app->forgetInstance('purifier');
+        $purifier = $this->app->make('purifier');
+
+        $config = ['HTML.Allowed' => 'span[data-src]', 'AutoFormat.AutoParagraph' => false];
+
+        $pureHtml = $purifier->clean('<span data-src="https://example.com/a.png">a</span>', $config);
+        $this->assertSame('<span data-src="https://example.com/a.png">a</span>', $pureHtml);
+
+        $pureHtml = $purifier->clean('<span data-src="javascript:alert(1)">a</span>', $config);
+        $this->assertSame('<span>a</span>', $pureHtml);
     }
 }

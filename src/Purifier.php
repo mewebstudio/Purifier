@@ -240,15 +240,25 @@ class Purifier
             $this->addCustomDefinition($definitionConfig, $configObject);
         }
 
+        $elements = $this->config->get('purifier.settings.custom_elements');
+        $attributes = $this->config->get('purifier.settings.custom_attributes');
+
+        // HTMLPurifier only hands out a raw definition with a definition ID, so give the custom elements and
+        // attributes one when there is no custom definition. The revision follows them, so a change is not cached away.
+        if (($elements || $attributes) && ! $definitionConfig && ! isset($config['HTML.DefinitionID'])) {
+            $configObject->set('HTML.DefinitionID', 'mews-purifier-custom');
+            $configObject->set('HTML.DefinitionRev', crc32(serialize([$elements, $attributes])));
+        }
+
         // Load custom elements if set
-        if ($elements = $this->config->get('purifier.settings.custom_elements')) {
+        if ($elements) {
             if ($def = $configObject->maybeGetRawHTMLDefinition()) {
                 $this->addCustomElements($elements, $def);
             }
         }
 
         // Load custom attributes if set
-        if ($attributes = $this->config->get('purifier.settings.custom_attributes')) {
+        if ($attributes) {
             if ($def = $configObject->maybeGetRawHTMLDefinition()) {
                 $this->addCustomAttributes($attributes, $def);
             }
@@ -266,8 +276,8 @@ class Purifier
     public function clean($dirty, $config = null, ?\Closure $postCreateConfigHook = null)
     {
         if (is_array($dirty)) {
-            return array_map(function ($item) use ($config) {
-                return $this->clean($item, $config);
+            return array_map(function ($item) use ($config, $postCreateConfigHook) {
+                return $this->clean($item, $config, $postCreateConfigHook);
             }, $dirty);
         }
 
