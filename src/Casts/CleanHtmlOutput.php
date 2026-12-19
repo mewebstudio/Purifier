@@ -19,6 +19,10 @@ class CleanHtmlOutput implements CastsAttributes
      */
     public function get($model, $key, $value, $attributes)
     {
+        if ($value === null) {
+            return null;
+        }
+
         return clean($value, $this->config);
     }
 
