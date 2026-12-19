@@ -230,4 +230,17 @@ class PurifierTest extends AbstractTestCase
 
         $this->assertSame('<a href="#">test link</a>', $pureHtml);
     }
+
+    public function testCustomAttributesAndElementsWithoutCustomDefinition()
+    {
+        $this->app['config']->set('purifier.settings.custom_definition', null);
+        $this->app->forgetInstance('purifier');
+        $purifier = $this->app->make('purifier');
+
+        $pureHtml = $purifier->clean('<a href="#" target="_blank">test link</a>', ['HTML.Allowed' => 'a[href|target]']);
+        $this->assertSame('<a href="#" target="_blank" rel="noreferrer noopener">test link</a>', $pureHtml);
+
+        $pureHtml = $purifier->clean('<u>custom element</u>', ['HTML.Allowed' => 'u']);
+        $this->assertSame('<u>custom element</u>', $pureHtml);
+    }
 }
